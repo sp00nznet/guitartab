@@ -1,0 +1,18 @@
+guitartab
+Copyright (c) 2026 sp00nz. MIT License, see LICENSE.
+
+The Windows download (`tools/build_windows.ps1`) also carries Python and the Python packages in
+requirements.txt, each with its own license files in `LICENSES\python\<package>` inside the zip.
+Among them libsndfile (LGPL-2.1, inside the soundfile package as a separate, replaceable DLL),
+ONNX Runtime with DirectML (MIT), and basic-pitch with its note model (Apache-2.0).
+
+Third-party material in this repository and in its releases:
+
+| Path | Upstream | Version | License |
+|---|---|---|---|
+| tools/export_demucs.py, `Core.forward` | Demucs, demucs/htdemucs.py `HTDemucs.forward` (https://github.com/facebookresearch/demucs), Copyright (c) Meta Platforms, Inc. and affiliates | 4.1.0 | MIT, LICENSES/demucs-MIT.txt |
+| htdemucs_6s.onnx (release asset `models-1`, not in the repo) | Demucs `htdemucs_6s` pretrained weights, converted to ONNX by tools/export_demucs.py | 4.1.0 | MIT, LICENSES/demucs-MIT.txt |
+| tools/export_beat_this.py (uses its model code via the beat-this package); `tabgen.logmel`, `beat_logits`, `_peaks` follow beat_this/preprocessing.py and inference.py | Beat This! (https://github.com/CPJKU/beat_this), Copyright (c) 2024 Institute of Computational Perception, JKU Linz | 1.1.0 | MIT, LICENSES/beat_this-MIT.txt |
+| beat_this_final0.onnx (release asset `models-1`, not in the repo) | Beat This! `final0` weights, converted to ONNX by tools/export_beat_this.py | 1.1.0 | MIT, LICENSES/beat_this-MIT.txt |
+| fingering.json | Derived from GuitarSet annotations (Xi et al., ISMIR 2018) | 1.1.0 | CC-BY 4.0, see PROVENANCE.md |
+| `CHORD_BASS` in tabgen.py | Counted from GuitarSet's dev comp annotations and audio (Xi et al., ISMIR 2018) | 1.1.0 | CC-BY 4.0, see PROVENANCE.md |

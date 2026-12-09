@@ -1,0 +1,53 @@
+{
+ "all": {
+  "note_f1": 0.8144,
+  "precision": 0.821,
+  "recall": 0.8235,
+  "string_detected": 0.7138,
+  "string_true_notes": 0.7246,
+  "beat_f": 0.6988,
+  "bar_slot": 0.3917,
+  "chord_root": 0.7729,
+  "chord_majmin": 0.7103,
+  "passed": 144,
+  "tracks": 360,
+  "band_beat_f": 0.8377,
+  "band_downbeat_f": 0.7182,
+  "band_bar_slot": 0.6697,
+  "band_tracks": 997
+ },
+ "dev": {
+  "note_f1": 0.8017,
+  "precision": 0.813,
+  "recall": 0.8078,
+  "string_detected": 0.7131,
+  "string_true_notes": 0.7207,
+  "beat_f": 0.7701,
+  "bar_slot": 0.4364,
+  "chord_root": 0.8432,
+  "chord_majmin": 0.7711,
+  "passed": 67,
+  "tracks": 180,
+  "band_beat_f": 0.8388,
+  "band_downbeat_f": 0.732,
+  "band_bar_slot": 0.679,
+  "band_tracks": 497
+ },
+ "test": {
+  "note_f1": 0.8271,
+  "precision": 0.829,
+  "recall": 0.8393,
+  "string_detected": 0.7145,
+  "string_true_notes": 0.7285,
+  "beat_f": 0.6274,
+  "bar_slot": 0.3469,
+  "chord_root": 0.7025,
+  "chord_majmin": 0.6496,
+  "passed": 77,
+  "tracks": 180,
+  "band_beat_f": 0.8367,
+  "band_downbeat_f": 0.7046,
+  "band_bar_slot": 0.6605,
+  "band_tracks": 500
+ }
+}

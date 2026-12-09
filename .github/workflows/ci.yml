@@ -1,0 +1,26 @@
+# Lint and self-check on every push and pull request to main. Read-only: no secrets, no writes.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: |
+          python -m pip install -r requirements.txt ruff
+          python -m pip install --no-deps basic-pitch==0.4.0
+      - name: Lint
+        run: python -m ruff check .
+      - name: Self-check (the two big models are skipped)
+        run: python test_tabgen.py

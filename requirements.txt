@@ -1,0 +1,14 @@
+# basic-pitch itself is installed with --no-deps (its TensorFlow pin has no Python 3.13 wheel);
+# these are what its ONNX path actually imports. See docs/pipeline.md.
+numpy>=1.24
+PyAudioWPatch>=0.2.12; sys_platform == "win32"
+librosa>=0.10
+soundfile>=0.12
+scipy>=1.10
+pretty_midi>=0.2.10
+mir_eval>=0.7
+resampy>=0.4
+# onnxruntime runs both models. On Windows the DirectML build: same API, plus any GPU
+# (NVIDIA, AMD, Intel). macOS wheels include CoreML. docs/onnx.md.
+onnxruntime-directml>=1.20; sys_platform == "win32"
+onnxruntime>=1.17; sys_platform != "win32"

@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>guitartab</title>
+<style>
+:root {
+  --bg: #15171c; --panel: #1d2027; --panel2: #252932; --line: #323744; --text: #e6e8ee; --dim: #8b92a3;
+  --accent: #f0a640; --accent2: #ffd27a; --rec: #e5484d; --ok: #46a758; --string: #6b7385;
+  font: 14px/1.4 system-ui, "Segoe UI", sans-serif; color: var(--text); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 280px 1fr; }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--dim); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: #1b1404; border-color: var(--accent); font-weight: 600; }
+select, input[type=text] { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+:focus-visible { outline: 2px solid var(--accent2); outline-offset: 1px; }
+.dim { color: var(--dim); }
+
+header { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; padding: 10px 14px;
+  background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.logo { font-weight: 700; font-size: 17px; letter-spacing: .3px; margin-right: 8px; }
+.logo span { color: var(--accent); }
+#source { max-width: 320px; }
+#recBtn { min-width: 110px; font-weight: 600; }
+#recBtn.on { background: var(--rec); border-color: var(--rec); color: #fff; animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { opacity: .75; } }
+.meter { width: 120px; height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--ok), var(--accent) 75%, var(--rec)); transition: width .15s; }
+#np { flex: 1; min-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+label.chk { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+
+aside { background: var(--panel); border-right: 1px solid var(--line); overflow: auto; }
+aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--dim); margin: 14px 14px 6px; }
+#songs { list-style: none; margin: 0; padding: 0 6px 12px; }
+#songs li { padding: 8px 10px; border-radius: 6px; cursor: pointer; margin-bottom: 2px; }
+#songs li:hover { background: var(--panel2); }
+#songs li.sel { background: var(--panel2); box-shadow: inset 3px 0 var(--accent); }
+#songs .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#songs li.ver { padding: 3px 10px 3px 22px; font-size: 13px; color: var(--dim); }
+#songs li.ver.sel { color: var(--text); }
+#songs .s { font-size: 12px; color: var(--dim); display: flex; gap: 6px; align-items: center; }
+.chip { font-size: 11px; padding: 0 6px; border-radius: 9px; background: var(--line); }
+.chip.ready { background: #24402b; color: #8fd19e; } .chip.error { background: #4a2224; color: #f2a1a4; }
+.chip.processing, .chip.queued { background: #4a3a1c; color: var(--accent2); } .chip.recording { background: var(--rec); color: #fff; }
+.empty { padding: 10px 14px; color: var(--dim); }
+#drop { margin: 6px 12px; padding: 12px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; color: var(--dim); font-size: 13px; }
+#drop.over { border-color: var(--accent); color: var(--accent2); }
+
+main { overflow: auto; display: flex; flex-direction: column; min-width: 0; }
+#welcome { margin: auto; max-width: 520px; text-align: center; color: var(--dim); padding: 30px; }
+#welcome h1 { color: var(--text); font-size: 22px; }
+#welcome ol { text-align: left; line-height: 1.9; }
+#song { display: none; flex-direction: column; gap: 12px; padding: 14px 18px 24px; }
+.titlebar { display: flex; gap: 10px; align-items: center; }
+#title { flex: 1; font-size: 20px; font-weight: 600; background: transparent; border: 1px solid transparent; padding: 4px 6px; }
+#title:hover, #title:focus { border-color: var(--line); }
+.bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#playBtn { width: 44px; font-size: 16px; }
+#seek { flex: 1; min-width: 200px; accent-color: var(--accent); }
+#time { font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; }
+.seg button.on { background: var(--accent); color: #1b1404; }
+#tabWrap { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+#tab { display: block; width: 100%; height: 250px; cursor: pointer; }
+#tabWrap.editing { border-color: var(--accent); }
+#tabWrap.editing #tab { cursor: crosshair; }
+#verBar .on { background: var(--accent); color: #1b1404; border-color: var(--accent); }
+#editKeys { display: none; }
+#fret { display: block; width: 100%; height: 150px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+#textTab { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 0;
+  overflow: auto; max-height: 60vh; font: 13px/1.25 ui-monospace, Consolas, monospace; }
+#status { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+#status .prog { height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin-top: 10px; }
+#status .prog i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+#status pre { white-space: pre-wrap; font-size: 12px; color: var(--dim); max-height: 200px; overflow: auto; }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+summary { cursor: pointer; font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 18px; margin-top: 12px; }
+.grid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--dim); }
+.grid input[type=range] { accent-color: var(--accent); }
+.keys { font-size: 12px; color: var(--dim); }
+kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 11px; }
+#toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #4a2224; color: #ffd6d7;
+  padding: 10px 16px; border-radius: 8px; display: none; max-width: 80vw; z-index: 5; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">guitar<span>tab</span></div>
+  <select id="source" title="What to record: an Output records what plays through it"><option>Default output</option></select>
+  <label class="chk" title="Separate the guitar from the band with demucs before finding notes (slower, much better on full songs)"><input type="checkbox" id="separate" checked> Isolate guitar</label>
+  <button id="recBtn">● Record</button>
+  <div class="meter" title="Input level"><i id="meterBar"></i></div>
+  <span id="recTime" class="dim"></span>
+  <span id="np" class="dim"></span>
+  <button id="importBtn" title="Make a tab from an audio file">Import file…</button>
+  <input type="file" id="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a" hidden>
+</header>
+
+<aside>
+  <h2>Library</h2>
+  <div id="drop">Drop an audio file here</div>
+  <ul id="songs"></ul>
+</aside>
+
+<main>
+  <div id="welcome">
+    <h1>Play a song, get a tab</h1>
+    <ol>
+      <li>Pick where the sound comes from (your speakers or headphones are the default).</li>
+      <li>Press <b>● Record</b> and play a song in Spotify, YouTube or anything else.</li>
+      <li>Press <b>■ Stop</b> at the end. The tab is ready in a minute or two.</li>
+      <li>Play along: slow it down, loop the hard bit, follow the fretboard.</li>
+    </ol>
+    <p>Or drop an audio file on the library.</p>
+  </div>
+
+  <section id="song">
+    <div class="titlebar">
+      <input id="title" type="text" aria-label="Song title" spellcheck="false">
+      <button id="txtBtn" title="Download the tab as text">Tab .txt</button>
+      <button id="midBtn" title="Download the notes as MIDI">MIDI</button>
+      <button id="delBtn" title="Delete this song">Delete</button>
+    </div>
+
+    <div id="status"><b id="stTitle"></b> <span id="stStep" class="dim"></span><div class="prog"><i id="stBar"></i></div><pre id="stLog"></pre></div>
+
+    <div id="player">
+      <div class="bar">
+        <button id="playBtn" class="primary" title="Play / pause (Space)">▶</button>
+        <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position">
+        <span id="time" class="dim">0:00 / 0:00</span>
+      </div>
+      <div class="bar" style="margin-top:8px">
+        <span class="seg" id="mixSeg" title="What you hear"><button data-v="mix" class="on">Full mix</button><button data-v="guitar">Guitar only</button></span>
+        <select id="speed" title="Playback speed (pitch stays the same)">
+          <option value="0.5">50%</option><option value="0.6">60%</option><option value="0.75">75%</option>
+          <option value="0.85">85%</option><option value="1" selected>100%</option>
+        </select>
+        <span class="seg"><button id="loopA" title="Loop start (A)">A</button><button id="loopB" title="Loop end (B)">B</button><button id="loopX" title="Clear loop (Esc)">✕</button></span>
+        <span id="loopInfo" class="dim"></span>
+        <span style="flex:1"></span>
+        <label class="dim">Zoom <input id="zoom" type="range" min="60" max="400" value="170" style="vertical-align:middle;accent-color:var(--accent)"></label>
+        <span class="seg" id="viewSeg"><button data-v="live" class="on">Scrolling</button><button data-v="text">Text</button></span>
+      </div>
+    </div>
+
+    <div class="bar" id="verBar">
+      <label class="dim">Version <select id="verSel" title="The machine transcription, or a version you saved"></select></label>
+      <button id="editBtn" title="Fix notes and chord names by hand">✎ Edit</button>
+      <span id="editTools" class="bar" style="display:none">
+        <button id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="saveBtn" class="primary" title="Save (Ctrl+S)">Save</button>
+        <button id="saveAsBtn" title="Keep this as a new version, alongside the one it came from">Save as new…</button>
+      </span>
+      <button id="delVerBtn" title="Delete this saved version">Delete version</button>
+      <span id="verInfo" class="dim"></span>
+    </div>
+    <div id="tabWrap"><canvas id="tab"></canvas></div>
+    <pre id="textTab"></pre>
+    <canvas id="fret"></canvas>
+    <div class="keys"><kbd>Space</kbd> play/pause · <kbd>←</kbd><kbd>→</kbd> 5 s · <kbd>A</kbd><kbd>B</kbd> loop · <kbd>Esc</kbd> clear loop · click the tab to jump · scroll to scrub when paused</div>
+    <div class="keys" id="editKeys">Editing: click a string to add a note, a note to pick it · <kbd>0</kbd>-<kbd>9</kbd> fret ·
+      <kbd>↑</kbd><kbd>↓</kbd> same note, other string · <kbd>Shift</kbd>+<kbd>↑</kbd><kbd>↓</kbd> fret ±1 · <kbd>←</kbd><kbd>→</kbd> move a 16th ·
+      <kbd>[</kbd><kbd>]</kbd> shorter, longer · <kbd>Del</kbd> remove · <kbd>Tab</kbd> next note · click the fretboard to put it there ·
+      click above the staff for chord names · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo · <kbd>Ctrl</kbd>+<kbd>S</kbd> save</div>
+
+    <details id="settings">
+      <summary>Tab settings</summary>
+      <div class="grid">
+        <label>Tuning <select id="tuning"></select></label>
+        <label>Notes: <span id="onsetV"></span><input id="onset" type="range" min="0.25" max="0.8" step="0.05" title="How sure the model must be that a note starts. Lower finds more notes (and more mistakes)."></label>
+        <label>Shortest note (ms): <span id="minV"></span><input id="minms" type="range" min="40" max="300" step="10"></label>
+        <label>Highest fret <input id="maxfret" type="number" min="5" max="24" style="width:80px"></label>
+      </div>
+      <div class="bar" style="margin-top:12px">
+        <button id="retabBtn" class="primary">Regenerate tab</button>
+        <button id="redoBtn" title="Run note detection again from the audio">Re-analyze</button>
+        <span id="setInfo" class="dim"></span>
+      </div>
+      <p class="dim" id="verNote" style="margin:10px 0 0;font-size:13px">These change the machine transcription. Versions you saved stay as they are.</p>
+    </details>
+  </section>
+</main>
+<div id="toast" role="alert"></div>
+<audio id="audio" preload="auto"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const audio = $("audio");
+const S = { songs: [], sel: null, song: null, tab: null, which: "mix", loop: [null, null], view: "live",
+            recording: null, defaults: {}, demucs: true, blobs: {},
+            ver: null, editing: false, dirty: false, undo: [], pick: null };  // pick: {ev, s}, the note being edited
+
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 6000); }
+async function api(path, body, opts = {}) {
+  const r = await fetch(path, body === undefined ? opts : { method: "POST", body: typeof body === "string" || body instanceof Blob ? body : JSON.stringify(body), ...opts });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const fmt = s => isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00";
+const NAMES = "C C# D D# E F F# G G# A A# B".split(" ");
+
+// ------------------------------------------------------------ recording + library
+async function loadSources() {
+  try {
+    const list = await api("/api/sources"), cur = $("source").value;
+    $("source").innerHTML = list.map(s => `<option value="${s.index}">${s.label.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</option>`).join("");
+    if (list.some(s => String(s.index) === cur)) $("source").value = cur;
+  } catch (e) { toast(e.message); }
+}
+$("source").addEventListener("focus", loadSources);
+
+$("recBtn").onclick = async () => {
+  $("recBtn").disabled = true;
+  try {
+    if (S.recording) { const r = await api("/api/record/stop", {}); S.sel = r.id; }
+    else { const r = await api("/api/record/start", { index: $("source").value === "" ? null : +$("source").value, separate: $("separate").checked }); S.sel = r.id; }
+    await poll();
+  } catch (e) { toast(e.message); }
+  $("recBtn").disabled = false;
+};
+
+async function importFile(f) {
+  if (!f) return;
+  try {
+    const r = await api("/api/import", f, { headers: { "X-Filename": encodeURIComponent(f.name).replace(/%20/g, " "), "X-Separate": $("separate").checked ? "1" : "0" } });
+    S.sel = r.id; await poll(); select(r.id);
+  } catch (e) { toast(e.message); }
+}
+$("importBtn").onclick = () => $("file").click();
+$("file").onchange = () => { importFile($("file").files[0]); $("file").value = ""; };
+for (const el of [$("drop"), document.body]) {
+  el.addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("over"); });
+  el.addEventListener("dragleave", () => $("drop").classList.remove("over"));
+  el.addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); importFile(e.dataTransfer.files[0]); });
+}
+
+function renderSongs() {
+  const ul = $("songs");
+  if (!S.songs.length) { ul.innerHTML = `<li class="empty">Nothing yet. Record something.</li>`; return; }
+  ul.innerHTML = "";
+  for (const s of S.songs) {
+    const li = document.createElement("li");
+    li.className = s.id === S.sel ? "sel" : "";
+    li.tabIndex = 0;
+    const label = { ready: "ready", error: "failed", queued: "waiting", processing: s.step || "working", recording: "recording", new: "new" }[s.status] || s.status;
+    li.innerHTML = `<div class="t"></div><div class="s"><span class="chip ${s.status}"></span><span>${s.duration ? fmt(s.duration) : ""}</span></div>`;
+    li.querySelector(".t").textContent = s.title;
+    li.querySelector(".chip").textContent = label;
+    li.onclick = () => { if (s.id === S.sel || leaveOk()) select(s.id); };
+    li.onkeydown = e => { if (e.key === "Enter") li.onclick(); };
+    ul.appendChild(li);
+    for (const v of s.versions || []) {  // saved versions, under their song
+      const vi = document.createElement("li");
+      vi.className = "ver" + (s.id === S.sel && v.id === S.ver ? " sel" : "");
+      vi.tabIndex = 0; vi.textContent = "✎ " + v.name; vi.title = "Saved " + new Date(v.saved * 1000).toLocaleString();
+      vi.onclick = async () => { if (!leaveOk()) return; if (s.id !== S.sel) await select(s.id); openVersion(v.id, true); };
+      vi.onkeydown = e => { if (e.key === "Enter") vi.onclick(); };
+      ul.appendChild(vi);
+    }
+  }
+}
+
+async function poll() {
+  let st;
+  try { st = await api("/api/state"); } catch { return; }
+  S.songs = st.songs; S.defaults = st.defaults; S.demucs = st.demucs;
+  if (!S.demucs) { $("separate").checked = false; $("separate").disabled = true; $("separate").parentElement.title = "demucs isn't installed: run Setup.cmd and say yes to guitar isolation"; }
+  if ($("tuning").options.length === 0) $("tuning").innerHTML = st.tunings.map(t => `<option>${t}</option>`).join("");
+  const r = S.recording = st.recording;
+  $("recBtn").textContent = r ? "■ Stop" : "● Record";
+  $("recBtn").classList.toggle("on", !!r);
+  $("source").disabled = !!r;
+  $("meterBar").style.width = r ? `${Math.max(0, Math.min(100, (r.db + 60) / 60 * 100))}%` : "0";
+  $("recTime").textContent = r ? fmt(r.secs) : "";
+  $("np").textContent = r ? (r.title ? `♫ ${r.title}` : (r.db < -80 ? "Waiting for sound… press play" : "Recording (no Spotify title found, rename it later)"))
+                          : (st.now_playing ? `♫ Spotify: ${st.now_playing}` : "");
+  renderSongs();
+  if (S.sel) {
+    const s = S.songs.find(x => x.id === S.sel);
+    if (!s) { S.sel = null; showSong(null); }
+    else if (!S.song || s.status !== S.song.meta.status || s.step !== S.song.meta.step) select(S.sel, true);
+  }
+}
+setInterval(() => poll(), 1000);
+setInterval(() => { if (S.recording) poll(); }, 250);
+
+// ------------------------------------------------------------ one song
+async function select(id, refresh = false) {
+  const same = S.song && S.song.meta.id === id;
+  S.sel = id; renderSongs();
+  history.replaceState(null, "", "#" + id);
+  let d;
+  try { d = await api(`/api/song/${id}`); } catch (e) { toast(e.message); return; }
+  if (S.sel !== id) return;
+  const hadTab = same && S.tab;
+  S.song = d;
+  if (!same) Object.assign(S, { ver: null, editing: false, dirty: false, undo: [], pick: null });
+  if (!S.ver && !S.editing) S.tab = d.tab;  // a version, or edits in progress, stay on screen through a retab
+  if (S.ver && !(d.meta.versions || []).some(v => v.id === S.ver)) { S.ver = null; S.tab = d.tab; }
+  showSong(d);
+  if (!same) { S.loop = [null, null]; showLoop(); }
+  if (d.meta.status === "ready" && (!same || !hadTab || !refresh || !audio.src)) await loadAudio(S.which === "guitar" && !d.has_stem ? "mix" : S.which);
+  if (d.meta.status === "ready" && S.view === "text") loadText();
+}
+
+function showSong(d) {
+  $("welcome").style.display = d ? "none" : "";
+  $("song").style.display = d ? "flex" : "none";
+  if (!d) { audio.removeAttribute("src"); return; }
+  const m = d.meta, ready = m.status === "ready";
+  if (document.activeElement !== $("title")) $("title").value = m.title;
+  $("status").style.display = ready ? "none" : "block";
+  $("stTitle").textContent = { error: "Couldn't make a tab", queued: "Waiting in line", processing: "Working", recording: "Recording…", new: "Starting" }[m.status] || m.status;
+  $("stStep").textContent = m.status === "error" ? m.error : (m.step || "");
+  $("stBar").style.width = `${Math.round((m.progress || 0) * 100)}%`;
+  $("stBar").parentElement.style.display = ["processing", "queued"].includes(m.status) ? "" : "none";
+  $("stLog").textContent = m.status === "error" ? (d.log || "") : "";
+  for (const id of ["player", "tabWrap", "fret", "settings", "verBar"]) $(id).style.display = ready ? "" : "none";
+  showVersions();
+  $("tabWrap").style.display = ready && S.view === "live" ? "" : "none";
+  $("textTab").style.display = ready && S.view === "text" ? "block" : "none";
+  $("txtBtn").disabled = $("midBtn").disabled = !ready;
+  $("mixSeg").querySelector('[data-v="guitar"]').disabled = !d.has_stem;
+  $("redoBtn").disabled = !ready && m.status !== "error";
+  const st = { ...S.defaults, ...(d.tab ? d.tab.settings : m.settings || {}) };
+  $("tuning").value = st.tuning; $("onset").value = st.onset; $("minms").value = st.min_ms; $("maxfret").value = st.max_fret;
+  showSettingValues();
+  $("setInfo").textContent = d.tab ? `${d.tab.events.length} notes/chords · ~${Math.round(d.tab.tempo)} bpm, ${d.tab.meter || 4}/4 · ${m.separated ? "guitar isolated" : "full mix analyzed"}${m.device ? " on " + m.device : ""}` : "";
+  draw();
+}
+
+async function loadAudio(which) {
+  const id = S.song.meta.id, key = `${id}/${which}`, t = audio.currentTime, playing = !audio.paused;
+  if (!S.blobs[key]) {
+    const r = await fetch(`/api/song/${id}/audio/${which}`);
+    if (!r.ok) { toast("Couldn't load the audio"); return; }
+    for (const k of Object.keys(S.blobs)) if (!k.startsWith(id + "/")) { URL.revokeObjectURL(S.blobs[k]); delete S.blobs[k]; }
+    S.blobs[key] = URL.createObjectURL(await r.blob());  // a blob URL seeks without HTTP range support
+  }
+  if (S.song.meta.id !== id) return;
+  const keepPos = audio.dataset.song === id;
+  audio.src = S.blobs[key]; audio.dataset.song = id;
+  audio.playbackRate = +$("speed").value; audio.preservesPitch = true;
+  S.which = which;
+  for (const b of $("mixSeg").children) b.classList.toggle("on", b.dataset.v === which);
+  if (keepPos) { audio.currentTime = t; if (playing) audio.play(); }
+}
+
+$("mixSeg").onclick = e => { const v = e.target.dataset.v; if (v && !e.target.disabled && S.song) loadAudio(v); };
+$("viewSeg").onclick = e => {
+  const v = e.target.dataset.v; if (!v) return;
+  S.view = v; for (const b of $("viewSeg").children) b.classList.toggle("on", b.dataset.v === v);
+  if (S.song) showSong(S.song);
+  if (v === "text") loadText();
+};
+const verQ = () => S.ver ? `?v=${S.ver}` : "";
+async function loadText() {
+  const r = await fetch(`/api/song/${S.song.meta.id}/tab.txt${verQ()}`);
+  $("textTab").textContent = (S.dirty ? "(Your unsaved changes aren't shown here. Save to update the text tab.)\n\n" : "") + (r.ok ? await r.text() : "");
+}
+
+$("title").addEventListener("change", async () => { try { await api(`/api/song/${S.sel}/rename`, { title: $("title").value }); poll(); } catch (e) { toast(e.message); } });
+$("title").addEventListener("keydown", e => { if (e.key === "Enter") $("title").blur(); });
+const unsavedOk = () => !S.dirty || confirm("Your unsaved changes aren't in the download. Download the last saved version?");
+$("txtBtn").onclick = () => { if (unsavedOk()) location.href = `/api/song/${S.sel}/tab.txt${verQ()}`; };
+$("midBtn").onclick = () => { if (unsavedOk()) location.href = `/api/song/${S.sel}/notes.mid${verQ()}`; };
+$("delBtn").onclick = async () => {
+  if (!confirm(`Delete "${S.song.meta.title}"? Its recording, tab and saved versions go too.`)) return;
+  try { await api(`/api/song/${S.sel}/delete`, {}); audio.pause(); S.sel = null; S.song = null; showSong(null); poll(); } catch (e) { toast(e.message); }
+};
+
+function showSettingValues() {
+  const o = +$("onset").value;
+  $("onsetV").textContent = o <= 0.4 ? "catch everything" : o <= 0.5 ? "more" : o <= 0.65 ? "balanced" : o <= 0.7 ? "fewer" : "only clear notes";
+  $("minV").textContent = $("minms").value;
+}
+$("onset").oninput = $("minms").oninput = showSettingValues;
+$("retabBtn").onclick = async () => {
+  try { await api(`/api/song/${S.sel}/retab`, { tuning: $("tuning").value, onset: +$("onset").value, frame: S.defaults.frame, min_ms: +$("minms").value, max_fret: +$("maxfret").value });
+    S.song.meta.status = "queued"; poll(); }  // a retab can finish between polls; this makes the next one reload
+  catch (e) { toast(e.message); }
+};
+$("redoBtn").onclick = async () => {
+  try { await api(`/api/song/${S.sel}/redo`, { separate: $("separate").checked }); S.song.meta.status = "queued";
+    for (const k of Object.keys(S.blobs)) if (k.endsWith("/guitar")) { URL.revokeObjectURL(S.blobs[k]); delete S.blobs[k]; }
+    poll(); } catch (e) { toast(e.message); }
+};
+
+// ------------------------------------------------------------ versions and the editor
+// A version is a corrected copy of the tab, saved next to the song (POST save). The machine
+// transcription is never changed by editing; "Machine transcription" in the picker is always it.
+const leaveOk = () => !S.dirty || confirm("You have unsaved changes to this tab. Throw them away?");
+addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+function showVersions() {
+  const vs = (S.song && S.song.meta.versions) || [];
+  $("verSel").innerHTML = `<option value="">Machine transcription</option>` +
+    vs.map(v => `<option value="${v.id}">${v.name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</option>`).join("");
+  $("verSel").value = S.ver || "";
+  $("verSel").disabled = S.editing;
+  $("editBtn").classList.toggle("on", S.editing);
+  $("editBtn").textContent = S.editing ? "✎ Done editing" : "✎ Edit";
+  $("editTools").style.display = S.editing ? "" : "none";
+  $("undoBtn").disabled = !S.undo.length;
+  $("delVerBtn").style.display = S.ver && !S.editing ? "" : "none";
+  $("tabWrap").classList.toggle("editing", S.editing);
+  $("editKeys").style.display = S.editing ? "block" : "none";
+  $("editKeys").previousElementSibling.style.display = S.editing ? "none" : "";  // the player's keys: clicks edit now
+  $("verNote").style.display = vs.length ? "" : "none";
+  const v = vs.find(x => x.id === S.ver);
+  $("verInfo").textContent = S.dirty ? "unsaved changes" : v ? `saved ${new Date(v.saved * 1000).toLocaleString()}` : "";
+}
+
+async function openVersion(vid, force = false) {
+  if (!force && !leaveOk()) { showVersions(); return; }
+  const id = S.song.meta.id;
+  let tab = S.song.tab;
+  if (vid) { try { tab = (await api(`/api/song/${id}/version/${vid}`)).tab; } catch (e) { toast(e.message); return; } }
+  if (S.song.meta.id !== id) return;
+  Object.assign(S, { ver: vid || null, tab, editing: false, dirty: false, undo: [], pick: null });
+  renderSongs(); showVersions(); draw();
+  if (S.view === "text") loadText();
+}
+$("verSel").onchange = () => openVersion($("verSel").value);
+
+$("editBtn").onclick = () => {
+  if (S.editing) {  // done: unsaved changes are kept on screen only if the user says so
+    if (S.dirty && !confirm("Stop editing and throw away your unsaved changes? (Cancel, then Save, to keep them.)")) return;
+    return openVersion(S.ver, true);
+  }
+  if (S.view !== "live") $("viewSeg").querySelector('[data-v="live"]').click();
+  audio.pause();
+  S.tab = structuredClone(S.tab);  // edits go to a copy; the saved tab stays as it was until Save
+  Object.assign(S, { editing: true, dirty: false, undo: [], pick: null });
+  showVersions(); draw();
+};
+
+function snapshot() {  // before every change: one undo step
+  S.undo.push(JSON.stringify({ events: S.tab.events, chords: S.tab.chords || [] }));
+  if (S.undo.length > 300) S.undo.shift();
+  S.dirty = true;
+}
+function undo() {
+  const u = S.undo.pop(); if (!u) return;
+  Object.assign(S.tab, JSON.parse(u));
+  S.pick = null; S.dirty = S.undo.length > 0;
+  showVersions(); draw();
+}
+$("undoBtn").onclick = undo;
+
+async function save(asNew) {
+  const vs = S.song.meta.versions || [], cur = vs.find(v => v.id === S.ver);
+  let name = cur && !asNew ? cur.name : null;
+  if (!name) {
+    name = prompt("Name this version", `My version ${vs.length + 1}`);
+    if (name === null) return;
+  }
+  try {
+    const r = await api(`/api/song/${S.song.meta.id}/save`, { name, base: S.ver, id: asNew ? null : S.ver,
+                                                              events: S.tab.events, chords: S.tab.chords || [] });
+    S.dirty = false;  // so the refresh below doesn't ask
+    await select(S.song.meta.id, true);
+    await openVersion(r.id, true);
+    $("editBtn").click();  // carry on editing the saved version
+  } catch (e) { toast(e.message); }
+}
+$("saveBtn").onclick = () => save(false);
+$("saveAsBtn").onclick = () => save(true);
+$("delVerBtn").onclick = async () => {
+  const v = (S.song.meta.versions || []).find(x => x.id === S.ver);
+  if (!v || !confirm(`Delete your version "${v.name}"? The machine transcription stays.`)) return;
+  try { await api(`/api/song/${S.song.meta.id}/unsave`, { id: v.id }); await select(S.song.meta.id, true); openVersion(null, true); }
+  catch (e) { toast(e.message); }
+};
+
+function grid(t) {  // [t on the nearest 16th of the beat grid, the 16th's length there]
+  const b = S.tab.beats || [];
+  if (b.length < 2) return [Math.max(0, Math.round(t * 8) / 8), 0.125];
+  let i = b.findIndex(x => x > t);
+  i = i === -1 ? b.length - 1 : Math.max(i, 1);  // before the first beat or after the last: the nearest gap
+  const a = b[i - 1], st = (b[i] - a) / 4;
+  return [Math.max(0, a + Math.round((t - a) / st) * st), st];
+}
+const noteOf = p => p.ev.n.find(n => n[0] === p.s);
+const sortEvents = () => S.tab.events.sort((a, b) => a.t - b.t);
+const taken = (s, t) => S.tab.events.find(e => Math.abs(e.t - t) < 0.01 && e.n.some(n => n[0] === s));
+function place(note, t, d) {  // put a note at time t: into the event already there, else a new one
+  let ev = S.tab.events.find(e => Math.abs(e.t - t) < 0.01);
+  if (!ev) { ev = { t: Math.round(t * 1000) / 1000, d, n: [] }; S.tab.events.push(ev); sortEvents(); }
+  ev.n.push(note); ev.n.sort((a, b) => a[0] - b[0]);
+  return { ev, s: note[0] };
+}
+function unplace(p) {  // take the picked note out of its event; an empty event goes
+  const note = noteOf(p);
+  p.ev.n = p.ev.n.filter(n => n !== note);
+  if (!p.ev.n.length) S.tab.events = S.tab.events.filter(e => e !== p.ev);
+  return note;
+}
+function setNote(p, s, f) {  // string s, fret f; false if the string is taken in that chord
+  if (s !== p.s && p.ev.n.some(n => n[0] === s)) { toast("There's already a note on that string there."); return false; }
+  snapshot();
+  const note = noteOf(p);
+  note[0] = s; note[1] = f; note[2] = S.tab.tuning[s] + f;
+  p.ev.n.sort((a, b) => a[0] - b[0]); p.s = s;
+  return true;
+}
+function showPick() {  // keep the picked note on screen
+  if (!S.pick) return;
+  const W = tabC.getBoundingClientRect().width, pps = +$("zoom").value, x = W * HEAD + (S.pick.ev.t - audio.currentTime) * pps;
+  if (x < 40 || x > W - 30) audio.currentTime = Math.max(0, S.pick.ev.t - 0.3);
+}
+
+function editKey(e) {
+  if (!S.editing || e.target.matches("input[type=text], select, textarea")) return;
+  const k = e.key, mod = e.ctrlKey || e.metaKey, p = S.pick;
+  const done = () => { e.preventDefault(); e.stopImmediatePropagation(); showVersions(); showPick(); draw(); };
+  if (mod && k.toLowerCase() === "z") { undo(); return done(); }
+  if (mod && k.toLowerCase() === "s") { save(false); return done(); }
+  if (mod || e.altKey) return;
+  if (k === "Tab") {  // next / previous note
+    const flat = S.tab.events.flatMap(ev => ev.n.map(n => ({ ev, s: n[0] })));
+    if (!flat.length) return done();
+    const i = p ? flat.findIndex(q => q.ev === p.ev && q.s === p.s) : -1;
+    S.pick = flat[(i + (e.shiftKey ? -1 : 1) + flat.length) % flat.length];
+    return done();
+  }
+  if (!p) return;  // nothing picked: Space, arrows and the rest work as when playing
+  const note = noteOf(p), tun = S.tab.tuning;
+  if (/^[0-9]$/.test(k)) {  // two digits typed quickly make one fret: 1 then 2 is 12
+    const t = Date.now(), prev = S.fretKey && t - S.fretKey.at < 900 && S.fretKey.pick === p ? S.fretKey.f * 10 + +k : null;
+    const f = prev !== null && prev <= 24 ? prev : +k;
+    S.fretKey = { f, at: t, pick: p };
+    setNote(p, p.s, f);
+  } else if (k === "ArrowUp" || k === "ArrowDown") {
+    const up = k === "ArrowUp" ? 1 : -1;
+    if (e.shiftKey) { if (note[1] + up >= 0 && note[1] + up <= 24) setNote(p, p.s, note[1] + up); }
+    else {
+      const s2 = p.s + up, f2 = s2 >= 0 && s2 < 6 ? note[2] - tun[s2] : -1;
+      if (f2 < 0 || f2 > 24) toast("That note isn't on the next string. Shift+↑/↓ changes the fret.");
+      else setNote(p, s2, f2);
+    }
+  } else if (k === "ArrowLeft" || k === "ArrowRight") {
+    const [, st] = grid(p.ev.t), [t2] = grid(p.ev.t + (k === "ArrowRight" ? st : -st));
+    if (Math.abs(t2 - p.ev.t) < 0.005) return done();
+    if (taken(p.s, t2)) { toast("There's already a note on that string there."); return done(); }
+    snapshot();
+    const d = p.ev.d; S.pick = place(unplace(p), t2, d);
+  } else if (k === "[" || k === "]") {
+    const [, st] = grid(p.ev.t);
+    snapshot(); p.ev.d = Math.max(st, Math.round((p.ev.d + (k === "]" ? st : -st)) * 1000) / 1000);
+  } else if (k === "Delete" || k === "Backspace") { snapshot(); unplace(p); S.pick = null; }
+  else if (k === "Escape") S.pick = null;
+  else return;
+  done();
+}
+document.addEventListener("keydown", editKey, true);  // before the player's keys
+
+function editClick(X, Y, r) {
+  const top = 38, gap = (r.height - top - 24) / 5, pps = +$("zoom").value, now = audio.currentTime || 0;
+  const t = now + (X - r.width * HEAD) / pps;
+  if (Y < top - 14) return editChord(t);
+  const s = 5 - Math.round((Y - top) / gap);
+  if (s < 0 || s > 5) return;
+  let best = null;  // the note on that string nearest the click, if it's under the pointer
+  for (const ev of S.tab.events) {
+    const dx = Math.abs(ev.t - t) * pps;
+    if (dx < 16 && ev.n.some(n => n[0] === s) && (!best || dx < best.dx)) best = { ev, dx };
+  }
+  const [t2, st] = grid(t);
+  if (!best && taken(s, t2)) best = { ev: taken(s, t2) };
+  if (best) S.pick = { ev: best.ev, s };
+  else {  // a new note on the 16th nearest the click; type its fret next
+    snapshot();
+    S.pick = place([s, 0, S.tab.tuning[s]], t2, st);
+  }
+  showVersions(); draw();
+}
+
+function editChord(t) {  // chords change on beats: the click picks the nearest one
+  const b = S.tab.beats || [];
+  const tb = b.length ? b.reduce((a, x) => Math.abs(x - t) < Math.abs(a - t) ? x : a, b[0]) : grid(t)[0];
+  const half = b.length > 1 ? (b[1] - b[0]) / 2 : 0.25;
+  const chs = S.tab.chords = S.tab.chords || [];
+  const here = chs.find(c => Math.abs(c.t - tb) < half);
+  const name = prompt(here ? `Chord at ${fmt(here.t)} (empty removes it)` : `New chord at ${fmt(tb)} (C, Am, G7, F#m...)`, here ? here.name : "");
+  if (name === null) return;
+  snapshot();
+  if (here) {
+    if (name.trim()) here.name = name.trim().slice(0, 16);
+    else {  // the chord before carries on through the gap
+      const prev = chs.filter(c => c.t < here.t).pop();
+      if (prev && Math.abs(prev.t + prev.d - here.t) < 0.05) prev.d += here.d;
+      S.tab.chords = chs.filter(c => c !== here);
+    }
+  } else if (name.trim()) {
+    const cur = chs.find(c => c.t < tb && c.t + c.d > tb), next = chs.find(c => c.t > tb);
+    const end = cur ? cur.t + cur.d : next ? next.t : tb + 4 * 2 * half;
+    if (cur) cur.d = tb - cur.t;
+    chs.push({ t: tb, d: end - tb, name: name.trim().slice(0, 16) });
+    chs.sort((a, c) => a.t - c.t);
+  } else { S.undo.pop(); S.dirty = S.undo.length > 0; }
+  showVersions(); draw();
+}
+
+// ------------------------------------------------------------ transport
+$("playBtn").onclick = () => audio.paused ? audio.play() : audio.pause();
+audio.onplay = audio.onpause = () => $("playBtn").textContent = audio.paused ? "▶" : "❚❚";
+$("seek").oninput = () => { audio.currentTime = +$("seek").value; draw(); };
+$("speed").onchange = () => audio.playbackRate = +$("speed").value;
+$("loopA").onclick = () => { S.loop[0] = audio.currentTime; if (S.loop[1] !== null && S.loop[1] <= S.loop[0]) S.loop[1] = null; showLoop(); };
+$("loopB").onclick = () => { if (S.loop[0] === null) S.loop[0] = 0; if (audio.currentTime > S.loop[0]) S.loop[1] = audio.currentTime; showLoop(); };
+$("loopX").onclick = () => { S.loop = [null, null]; showLoop(); };
+function showLoop() {
+  const [a, b] = S.loop;
+  $("loopInfo").textContent = a === null ? "" : b === null ? `loop from ${fmt(a)}…` : `looping ${fmt(a)}–${fmt(b)}`;
+  $("loopA").classList.toggle("on", a !== null); $("loopB").classList.toggle("on", b !== null);
+}
+document.addEventListener("keydown", e => {
+  if (!S.song || S.song.meta.status !== "ready" || e.target.matches("input[type=text], select, textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); $("playBtn").click(); }
+  else if (k === "arrowleft") { audio.currentTime = Math.max(0, audio.currentTime - 5); draw(); }
+  else if (k === "arrowright") { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 5); draw(); }
+  else if (k === "a") $("loopA").click();
+  else if (k === "b") $("loopB").click();
+  else if (k === "escape") $("loopX").click();
+  else return;
+  e.preventDefault();
+});
+
+// ------------------------------------------------------------ drawing
+const tabC = $("tab"), fretC = $("fret");
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function sizeCanvas(c) {
+  const r = c.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  if (c.width !== Math.round(r.width * dpr) || c.height !== Math.round(r.height * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
+  const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return [g, r.width, r.height];
+}
+const HEAD = 0.22;  // playhead sits this far across the tab
+const STR_LABEL = t => NAMES[t % 12];
+function visibleNotes(now) {  // events sounding now, and the next event, for the fretboard
+  const ev = S.tab.events; let lo = 0, hi = ev.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (ev[mid].t <= now) lo = mid + 1; else hi = mid; }
+  const cur = [];
+  for (let i = lo - 1; i >= 0 && i >= lo - 12; i--) if (ev[i].t + Math.max(ev[i].d, 0.12) > now) cur.push(ev[i]);
+  return [cur, ev[lo]];
+}
+
+function draw() {
+  if (!S.tab || !S.song || S.song.meta.status !== "ready") return;
+  const now = audio.currentTime || 0, pps = +$("zoom").value;
+  const [cur, next] = visibleNotes(now);
+  if (S.view === "live") drawTab(now, pps, cur);
+  drawFret(cur, next);
+  $("seek").max = audio.duration || 1; $("seek").value = now;
+  $("time").textContent = `${fmt(now)} / ${fmt(audio.duration)}`;
+}
+
+function drawTab(now, pps, cur) {
+  const [g, W, H] = sizeCanvas(tabC), tuning = S.tab.tuning;
+  const top = 38, gap = (H - top - 24) / 5, px = W * HEAD, x = t => px + (t - now) * pps;
+  const t0 = now - px / pps, t1 = now + (W - px) / pps;
+  g.clearRect(0, 0, W, H);
+  if (S.loop[0] !== null) {
+    g.fillStyle = "rgba(240,166,64,.08)";
+    const a = x(S.loop[0]), b = S.loop[1] === null ? W : x(S.loop[1]);
+    g.fillRect(a, 0, b - a, H);
+  }
+  const beats = S.tab.beats || [];
+  const per = S.tab.meter || 4, first = (S.tab.bar_phase || 0) % per;  // beat index of bar 1
+  g.font = "11px system-ui"; g.textAlign = "center";
+  beats.forEach((b, i) => {
+    if (b < t0 - 1 || b > t1 + 1) return;
+    const bar = i >= first && (i - first) % per === 0;
+    g.strokeStyle = bar ? "#4a5163" : "#2a2e38"; g.lineWidth = bar ? 2 : 1;
+    g.beginPath(); g.moveTo(x(b), top - 8); g.lineTo(x(b), top + 5 * gap + 8); g.stroke();
+    if (bar) { g.fillStyle = css("--dim"); g.textAlign = "left"; g.fillText((i - first) / per + 1, x(b) + 4, 12); g.textAlign = "center"; }
+  });
+  g.font = "bold 12px system-ui"; g.textAlign = "left"; g.fillStyle = css("--accent");
+  (S.tab.chords || []).forEach(c => {  // chord names above the staff, where each chord starts
+    if (c.t + c.d < t0 - 1 || c.t > t1 + 1) return;
+    // the current chord's name sticks just right of the string names, then slides out ahead of the next one
+    g.fillText(c.name, Math.min(Math.max(x(c.t), 30), x(c.t + c.d) - g.measureText(c.name).width - 6), 27);
+  });
+  g.font = "11px system-ui"; g.textAlign = "center";
+  g.strokeStyle = css("--string");
+  for (let s = 0; s < 6; s++) { const y = top + s * gap; g.lineWidth = 1 + (s / 5) * 1.2; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  const active = new Set(cur);
+  g.font = "bold 14px ui-monospace, Consolas, monospace";
+  for (const ev of S.tab.events) {
+    if (ev.t + ev.d < t0) continue;
+    if (ev.t > t1) break;
+    const on = active.has(ev), past = !on && ev.t < now;
+    for (const [s, f] of ev.n) {
+      const y = top + (5 - s) * gap, xs = x(ev.t);
+      g.fillStyle = on ? "rgba(255,210,122,.35)" : "rgba(240,166,64,.18)";
+      g.fillRect(xs, y - 3, Math.max(0, ev.d * pps), 6);
+      const label = String(f), w = 12 + label.length * 8;
+      g.fillStyle = on ? css("--accent2") : past ? "#3a3f4b" : css("--panel2");
+      g.strokeStyle = on ? css("--accent2") : past ? "#3a3f4b" : css("--accent");
+      g.lineWidth = 1.5;
+      g.beginPath(); g.roundRect(xs - w / 2, y - 11, w, 22, 6); g.fill(); g.stroke();
+      if (S.pick && S.pick.ev === ev && S.pick.s === s) {  // the note being edited
+        g.strokeStyle = "#7cc4ff"; g.lineWidth = 3; g.beginPath(); g.roundRect(xs - w / 2 - 4, y - 15, w + 8, 30, 8); g.stroke();
+      }
+      g.fillStyle = on ? "#1b1404" : past ? css("--dim") : css("--text");
+      g.textBaseline = "middle"; g.fillText(label, xs, y + 1);
+    }
+  }
+  g.fillStyle = css("--panel"); g.fillRect(0, top - 14, 26, 5 * gap + 28);
+  g.fillStyle = css("--dim"); g.font = "12px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+  for (let s = 0; s < 6; s++) g.fillText(STR_LABEL(tuning[s]), 13, top + (5 - s) * gap);
+  g.strokeStyle = css("--accent"); g.lineWidth = 2;
+  g.beginPath(); g.moveTo(px, 4); g.lineTo(px, H - 4); g.stroke();
+  g.textBaseline = "alphabetic";
+}
+
+function fretGeo(W, H) {
+  const frets = Math.max(15, Math.min(24, +S.tab.settings.max_fret || 19)), left = 34, right = 14, top = 18, bot = 22;
+  const fx = f => left + (W - left - right) * (1 - Math.pow(2, -f / 12 * 1.35)) / (1 - Math.pow(2, -frets / 12 * 1.35));  // narrowing frets, like a real neck
+  const gap = (H - top - bot) / 5, sy = s => top + (5 - s) * gap;
+  const cx = f => f === 0 ? left - 12 : (fx(f - 1) + fx(f)) / 2;  // where a finger (or an open string) goes
+  return { frets, left, top, gap, fx, sy, cx };
+}
+fretC.onclick = e => {  // editing: put the picked note where you click on the neck
+  if (!S.editing || !S.pick) return;
+  const r = fretC.getBoundingClientRect(), X = e.clientX - r.left, Y = e.clientY - r.top;
+  const { frets, top, gap, cx } = fretGeo(r.width, r.height);
+  const s = 5 - Math.round((Y - top) / gap);
+  if (s < 0 || s > 5) return;
+  let f = 0;
+  for (let i = 1; i <= frets; i++) if (Math.abs(cx(i) - X) < Math.abs(cx(f) - X)) f = i;
+  if (setNote(S.pick, s, f)) { showVersions(); draw(); }
+};
+
+function drawFret(cur, next) {
+  const [g, W, H] = sizeCanvas(fretC), tuning = S.tab.tuning;
+  const { frets, left, top, gap, fx, sy } = fretGeo(W, H);
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = "#2a2219"; g.fillRect(left, top - 8, fx(frets) - left, 5 * gap + 16);
+  g.fillStyle = css("--dim"); g.font = "11px system-ui"; g.textAlign = "center";
+  for (let f = 0; f <= frets; f++) {
+    g.strokeStyle = f === 0 ? "#d8d2c4" : "#8a8478"; g.lineWidth = f === 0 ? 4 : 1.5;
+    g.beginPath(); g.moveTo(fx(f), top - 8); g.lineTo(fx(f), top + 5 * gap + 8); g.stroke();
+    if ([3, 5, 7, 9, 15, 17, 19, 21].includes(f) || f === 12 || f === 24) {
+      const cx = (fx(f - 1) + fx(f)) / 2;
+      g.fillStyle = "#5a4c3a";
+      for (const yy of (f % 12 === 0 ? [top + 1.5 * gap, top + 3.5 * gap] : [top + 2.5 * gap])) { g.beginPath(); g.arc(cx, yy, 4, 0, 7); g.fill(); }
+      g.fillStyle = css("--dim"); g.fillText(f, cx, H - 6);
+    }
+  }
+  for (let s = 0; s < 6; s++) {
+    g.strokeStyle = "#b9b4aa"; g.lineWidth = 0.8 + (s / 5) * 1.6;
+    g.beginPath(); g.moveTo(left, sy(s)); g.lineTo(fx(frets), sy(s)); g.stroke();
+    g.fillStyle = css("--dim"); g.fillText(STR_LABEL(tuning[s]), 14, sy(s) + 4);
+  }
+  const dot = (s, f, fill, ring) => {
+    const cx = f === 0 ? left - 12 : (fx(f - 1) + fx(f)) / 2, cy = sy(s);
+    g.beginPath(); g.arc(cx, cy, 9, 0, 7);
+    if (fill) { g.fillStyle = fill; g.fill(); }
+    if (ring) { g.strokeStyle = ring; g.lineWidth = 2; g.stroke(); }
+    if (fill) { g.fillStyle = "#1b1404"; g.font = "bold 10px system-ui"; g.fillText(f, cx, cy + 3.5); }
+  };
+  if (S.editing && S.pick) { const n = noteOf(S.pick); if (n) dot(n[0], n[1], "#7cc4ff"); return; }  // the note being edited
+  if (next) for (const [s, f] of next.n) dot(s, f, null, "rgba(240,166,64,.6)");
+  for (const ev of cur) for (const [s, f] of ev.n) dot(s, f, css("--accent2"));
+}
+
+function frame() {
+  if (S.loop[1] !== null && audio.currentTime >= S.loop[1]) audio.currentTime = S.loop[0];
+  if (!audio.paused) draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+addEventListener("resize", draw);
+$("zoom").oninput = draw;
+audio.onloadedmetadata = audio.onseeked = draw;
+tabC.onclick = e => {
+  const r = tabC.getBoundingClientRect();
+  if (S.editing) return editClick(e.clientX - r.left, e.clientY - r.top, r);
+  audio.currentTime = Math.max(0, (audio.currentTime || 0) + (e.clientX - r.left - r.width * HEAD) / +$("zoom").value); draw();
+};
+tabC.addEventListener("wheel", e => {
+  if (!audio.paused) return;
+  e.preventDefault();
+  audio.currentTime = Math.max(0, audio.currentTime + (e.deltaY + e.deltaX) / +$("zoom").value); draw();
+}, { passive: false });
+
+loadSources();
+poll().then(async () => {  // #<id> or #<id>@<seconds> opens a song (bookmarks, screenshots)
+  const [id, at] = location.hash.slice(1).split("@");
+  if (id && S.songs.some(s => s.id === id)) { await select(id); if (at) {
+    const go = () => { audio.currentTime = +at; draw(); };
+    audio.readyState ? go() : audio.addEventListener("loadedmetadata", go, { once: true });
+  } }
+});
+</script>
+</body>
+</html>

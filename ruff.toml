@@ -1,0 +1,5 @@
+# pinned so local and CI ruff agree; their defaults differed (RUF100 vs DTZ005)
+line-length = 120
+
+[lint]
+select = ["E", "F", "W", "B", "SIM", "BLE"]

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+setup.log
+*.wav
+*.mid
+
+# never committed
+CLAUDE.md
+.claude/
+.env
+build/
