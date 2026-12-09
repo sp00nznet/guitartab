@@ -68,18 +68,24 @@ SR, NFFT, HOP, SEGMENT = 44100, 4096, 1024, 343980  # the model's rate, STFT and
 def fetch_model(path, progress=lambda f: None):
     """Download one model to MODELS from the release, checking its SHA-256. Returns the path."""
     import hashlib
-    from urllib.request import urlopen
+
+    import requests  # not urllib: on some machines its downloads from GitHub's CDN stall short of the end
     if path.exists():
         return path
     MODELS.mkdir(parents=True, exist_ok=True)
     url, part, h = MODEL_BASE + path.name, path.with_suffix(".part"), hashlib.sha256()
-    with urlopen(url) as r, open(part, "wb") as f:
-        size, done = int(r.headers.get("Content-Length") or 0), 0
-        while chunk := r.read(1 << 20):
-            f.write(chunk)
-            h.update(chunk)
-            done += len(chunk)
-            progress(done / size if size else 0)
+    try:  # timeout: a connection that stalls for a minute fails instead of hanging Setup forever
+        with requests.get(url, stream=True, timeout=60) as r, open(part, "wb") as f:
+            r.raise_for_status()
+            size, done = int(r.headers.get("Content-Length") or 0), 0
+            for chunk in r.iter_content(1 << 20):
+                f.write(chunk)
+                h.update(chunk)
+                done += len(chunk)
+                progress(done / size if size else 0)
+    except OSError as e:  # timeouts, dropped connections and HTTP errors (requests' are OSErrors)
+        part.unlink(missing_ok=True)
+        raise OSError(f"the model download from {url} stopped ({e}); run it again") from e
     if h.hexdigest() != MODEL_SHA256[path.name]:
         part.unlink()
         raise ValueError(f"the model download from {url} is corrupt (SHA-256 mismatch); try again")

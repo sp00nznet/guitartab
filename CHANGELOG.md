@@ -4,6 +4,12 @@ All notable changes, newest first. Format: [Keep a Changelog](https://keepachang
 
 ## [Unreleased]
 
+### Fixed
+- `fetch-model` (and Setup.cmd's model step) could stall just short of the end of each model and
+  hang forever: Python's urllib never got the last bytes from GitHub's download servers. It now
+  downloads with `requests` (both models in seconds), and a download that gets no data for a
+  minute stops, removes the partial file and says to run it again.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
